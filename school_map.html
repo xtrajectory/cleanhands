@@ -1,106 +1,4 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-
-  <title>Map</title>
-
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      overscroll-behavior: none;
-    }
-
-    body {
-      background-color: #f5f5f5;
-      display: flex;
-      flex-direction: column;
-      min-height: 100dvh;
-    }
-
-    .map-container {
-      flex: 1 1 auto;
-      width: 100%;
-      position: relative;
-    }
-
-    .map-container iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
-    }
-
-    .map-link {
-      flex: 0 0 50px;
-      width: 100%;
-      height: 50px;
-      background-color: rgba(0, 0, 0, 0.8);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      touch-action: manipulation;
-    }
-
-    .map-link a {
-      color: white;
-      text-decoration: none;
-      font-size: 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      transition: color 0.3s ease;
-      padding: 10px 20px;
-    }
-
-    .map-link a:hover {
-      color: #C6A300;
-    }
-  </style>
-
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-EZTW98Q8GK"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){ dataLayer.push(arguments); }
-    gtag('js', new Date());
-    gtag('config', 'G-EZTW98Q8GK');
-  </script>
-</head>
-
-<body>
-  <div class="map-container">
-    <iframe
-      src="https://www.google.com/maps/d/u/0/embed?mid=11twLLP7pK2SMFY7x_0Xl_rDlWOA&ehbc=2E312F"
-      title="全螢幕嵌入地圖"
-      loading="lazy"
-      referrerpolicy="no-referrer-when-downgrade"
-      allowfullscreen
-    ></iframe>
-  </div>
-
-  <div class="map-link">
-    <a
-      href="https://www.google.com/maps/d/u/0/edit?mid=11twLLP7pK2SMFY7x_0Xl_rDlWOA&usp=sharing"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      Open Google MAP
-    </a>
-  </div>
-</body>
-</html>
-<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
@@ -162,7 +60,7 @@
   @media (hover: hover) and (pointer: fine) {
     #menu-hover-zone { pointer-events: auto; }
     #menu-hover-zone:hover ~ #drawer,
-    #drawer:hover { transform: translateX(0); }
+    #drawer:hover { transform: translate3d(0, 0, 0); }
     #menu-hover-zone:hover ~ #overlay-desktop,
     #drawer:hover ~ #overlay-desktop { opacity: 1; pointer-events: auto; }
     /* Show tooltip hint on button hover */
@@ -179,7 +77,7 @@
 
   /* Separate lighter overlay for desktop hover (doesn't block interaction) */
   #overlay-desktop {
-    display: none; position: fixed; inset: 0; z-index: 200;
+    display: none; position: fixed; inset: 0; z-index: 800;
     background: rgba(0,0,0,0.25);
     opacity: 0; pointer-events: none;
     transition: opacity 0.2s;
@@ -199,22 +97,25 @@
 
   /* ── OVERLAY ── */
   #overlay {
-    display: none; position: fixed; inset: 0; z-index: 200;
+    display: none; position: fixed; inset: 0; z-index: 800;
     background: rgba(0,0,0,0.45);
   }
   #overlay.open { display: block; }
 
   /* ── DRAWER ── */
   #drawer {
-    position: fixed; top: 0; left: 0; bottom: 0; z-index: 300;
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 900;
     width: min(320px, 88vw);
     background: var(--bg);
-    transform: translateX(-100%);
+    /* translate3d 而非 translateX：強制提升為獨立合成層，
+       否則地圖 iframe 在 iOS Safari 會蓋過抽屜（含底部階段橫條） */
+    transform: translate3d(-100%, 0, 0);
     transition: transform 0.28s cubic-bezier(.4,0,.2,1);
     display: flex; flex-direction: column;
     box-shadow: var(--shadow-lg);
+    will-change: transform;
   }
-  #drawer.open { transform: translateX(0); }
+  #drawer.open { transform: translate3d(0, 0, 0); }
 
   #drawer-header {
     background: var(--green); padding: 14px 14px 10px;
@@ -442,6 +343,11 @@
   /* ── MAP AREA ── */
   #map-wrap {
     position: fixed; top: 52px; left: 0; right: 0; bottom: 0; z-index: 1;
+    /* 地圖 iframe 自成一個層疊／繪製層：isolation 阻斷其與外部元素的層疊比較，
+       overflow 裁掉 iframe 溢出部分。iOS Safari 上 iframe 內容會無視父層
+       z-index 直接繪在最上（合成層穿透），這兩條是最主要的防線。 */
+    isolation: isolate;
+    overflow: hidden;
   }
   #gis-map { width: 100%; height: 100%; border: none; display: block; }
 
@@ -466,6 +372,9 @@
     flex-shrink: 0;
     display: flex; flex-direction: column;
     background: var(--green-light);
+    /* position:relative 是 z-index 生效的前提（static 時 z-index 無效），
+       確保橫條組在抽屜內部也壓在清單內容與任何浮層之上 */
+    position: relative;
     z-index: 3;
   }
   #phase-bar-top {
@@ -475,6 +384,8 @@
   #phase-bar-bottom {
     border-top: 1px solid var(--border);
     box-shadow: 0 -2px 6px rgba(13,59,42,0.07);
+    /* 避開 iPhone 底部 Home 指示條／Android 手勢區，最後一條橫條不被系統列壓住 */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   #phase-bar-top:empty, #phase-bar-bottom:empty { display: none; }
   /* 橫條＝外框（div）：左側展開區是 button，右側另有「新聞」連結。
@@ -543,11 +454,23 @@
      圖釘亦偏左、不在可見範圍中心——使用者會誤以為「只有一個標點、沒有名稱」。
      故桌面版把地圖與底部資訊條左緣對齊側欄寬度，兩者並列。 */
   @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
-    #drawer { transform: translateX(0); }
+    #drawer { transform: translate3d(0, 0, 0); }
     #menu-hover-zone, #overlay-desktop { display: none !important; pointer-events: none !important; }
+    /* 桌面為並排版面，抽屜常駐不需遮罩；否則全屏遮罩會壓在地圖上並吃掉地圖的滑動／縮放 */
+    #overlay { display: none !important; pointer-events: none !important; }
     #menu-btn { display: none !important; }
     #map-wrap { left: 320px; }
     #info-bar { left: 320px; }
+  }
+
+  /* ── 手機／平板：抽屜開啟時讓地圖整個讓位 ──
+     地圖 iframe 底部有 Google 自己的「Open in Google Maps」橫條，與抽屜底部的
+     階段橫條落在同一條水平線上；抽屜只佔 88vw，右側露出的部分正是那條 Google 橫條，
+     視覺上就像階段橫條被它切斷／遮住。抽屜開啟時把 iframe 隱藏（visibility 不重載，
+     關閉抽屜即恢復原圖），並保留 overlay 遮罩，底部橫條區域必定乾淨、完整。
+     桌面版為並排版面，不受影響。 */
+  @media (max-width: 899px), (hover: none) {
+    #drawer.open ~ #map-wrap #gis-map { visibility: hidden; }
   }
 </style>
 </head>
