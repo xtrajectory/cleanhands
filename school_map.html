@@ -155,6 +155,11 @@
   }
   #district-select:hover { background-color: rgba(255,255,255,0.32); }
   #district-select:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  /* 搜尋期間區份與類型不生效，控制項停用以示 */
+  #district-select:disabled {
+    opacity: 0.5; cursor: not-allowed;
+  }
+  #district-select:disabled:hover { background-color: rgba(255,255,255,0.20); }
   /* 下拉展開後的可選項（原生選單以作業系統繪製，需指定深色字） */
   #district-select option { color: var(--text-primary); background: #fff; }
   .drawer-stats {
@@ -173,6 +178,9 @@
   }
   .stat-pill strong { font-weight: 600; color: inherit; }
   .stat-pill:hover { background: rgba(255,255,255,0.32); }
+  .stat-pill:disabled { opacity: 0.5; cursor: not-allowed; }
+  .stat-pill:disabled:hover { background: rgba(255,255,255,0.18); }
+  .stat-pill:disabled:active { transform: none; }
   .stat-pill:active { transform: scale(0.96); }
   .stat-pill:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
   /* 目前生效的篩選：白底綠字，與其餘膠囊明確區隔 */
@@ -1115,16 +1123,30 @@ layoutPhaseBars();
 function applyFilters() {
   const q = String(searchInput.value || '').trim();
   isSearching = q.length > 0;
+
+  // 搜尋是獨立的全域模式：不分區份、不分階段、不分類型，只在全部 60 筆裡找符合者，
+  // 命中結果以一條連續清單呈現。因此開始搜尋時把區份與類型歸零，
+  // 並在搜尋期間停用這兩個控制項，避免出現「選了卻不影響結果」的錯覺。
+  if (isSearching) {
+    if (districtFilter !== 'all') { districtFilter = 'all'; districtSelect.value = 'all'; }
+    if (typeFilter !== 'all') typeFilter = 'all';
+  }
+  districtSelect.disabled = isSearching;
+  statPills.forEach(p => { p.disabled = isSearching; });
+  // 膠囊數字跟著實際生效的區份走（搜尋時區份已復位為全部，數字須同步回全澳）
+  refreshStatCounts();
+
   isSearchMode = isSearching;
-  isDistrictMode = districtFilter !== 'all';
-  isFiltering = isSearching || typeFilter !== 'all' || isDistrictMode;
+  isDistrictMode = !isSearching && districtFilter !== 'all';
+  isFiltering = isSearching || isDistrictMode;
   searchWrap.classList.toggle('has-query', isSearching);
+  syncFilterUI();
 
   // 以空白／逗號分詞，所有詞都須命中（例如「氹仔 托兒所」）
   const terms = q.split(/[\s\u3000、，,]+/).filter(Boolean)
     .map(t => normalizeText(t)).filter(Boolean);
 
-  // 單筆是否命中：區份 ∩ 類型 ∩ 關鍵字
+  // 單筆是否命中：區份 ∩ 類型 ∩ 關鍵字（搜尋模式下區份與類型皆為 all）
   const isHit = (s) => {
     if (isDistrictMode && s.district !== districtFilter) return false;
     if (!matchType(s, typeFilter)) return false;
@@ -1135,8 +1157,9 @@ function applyFilters() {
   const hitMap = schools.map(isHit);
   const total = hitMap.reduce((n, on) => n + (on ? 1 : 0), 0);
 
-  if (isDistrictMode) {
-    // ── 區份視圖：清單合併為一條連續列表，不分階段、不顯示階段橫條 ──
+  if (isSearchMode || isDistrictMode) {
+    // ── 扁平視圖（搜尋／單一區份）：合併為一條連續列表，不分階段、不顯示階段橫條 ──
+    syncRoster(isSearchMode ? 'search' : 'district');
     barTop.style.display = 'none';
     barBottom.style.display = 'none';
     phaseGroups.forEach(g => { g.style.display = 'none'; });
@@ -1151,47 +1174,39 @@ function applyFilters() {
     });
   } else {
     // ── 階段視圖：維持原有分組、橫條與編號規則 ──
+    syncRoster('phase');
     barTop.style.display = '';
     barBottom.style.display = '';
     districtList.classList.remove('active');
 
-    let seq = 0; // 關鍵字搜尋時跨階段連續編號，避免階段間跳號
     phaseGroups.forEach(g => {
       const bar = g._bar;
       let hits = 0;
-      let localSeq = 0; // 類型篩選時各階段自 1 起算（同時只展開一個階段）
       g._rows.forEach((r, i) => {
         const idx = Number(r.id.slice(4)); // 'row-'
         const hit = hitMap[idx];
         r.style.display = hit ? '' : 'none';
         if (hit) hits++;
+        // 無篩選還原階段內編號；有篩選則只為命中列重新編號（各階段自 1 起算）
         const numEl = r.querySelector('.row-color');
-        if (!isFiltering) {
-          numEl.textContent = i + 1;          // 無篩選：還原為階段內編號
-        } else if (hit) {
-          numEl.textContent = isSearchMode ? ++seq : ++localSeq;
-        }
+        if (!isFiltering) numEl.textContent = i + 1;
+        else if (hit) numEl.textContent = hits;
       });
       g.style.display = (isFiltering && hits === 0) ? 'none' : '';
       // 筆數顯示在固定的橫條上（橫條本身不隱藏，四個階段長期可見）
       bar.querySelector('.phase-count').textContent = (isFiltering ? hits : g._rows.length) + ' 所';
       bar.classList.toggle('dim', isFiltering && hits === 0);
-      // 只有關鍵字搜尋才自動展開全部命中階段
-      if (isSearchMode) g.classList.toggle('expanded', hits > 0);
     });
 
-    if (!isSearchMode) {
-      if (!isFiltering) {
-        // 全部：套用後回到預設展開（第三階段）
-        phaseGroups.forEach((g, i) => g.classList.toggle('expanded', i === DEFAULT_PHASE_INDEX));
-      } else {
-        // 僅類型篩選：沿用目前展開的階段；若該階段被篩空，改展開最新一個仍有結果的階段
-        const expandedNow = phaseGroups.filter(g => g.classList.contains('expanded'));
-        if (expandedNow.length !== 1 || expandedNow[0].classList.contains('dim')) {
-          phaseGroups.forEach(g => g.classList.remove('expanded'));
-          const target = phaseGroups.find(g => !g.classList.contains('dim')) || phaseGroups[DEFAULT_PHASE_INDEX];
-          target.classList.add('expanded');
-        }
+    // 全部：回復預設展開；僅類型篩選：沿用目前展開的階段，被篩空則改展開最新有結果者
+    if (!isFiltering) {
+      phaseGroups.forEach((g, i) => g.classList.toggle('expanded', i === DEFAULT_PHASE_INDEX));
+    } else {
+      const expandedNow = phaseGroups.filter(g => g.classList.contains('expanded'));
+      if (expandedNow.length !== 1 || expandedNow[0].classList.contains('dim')) {
+        phaseGroups.forEach(g => g.classList.remove('expanded'));
+        const target = phaseGroups.find(g => !g.classList.contains('dim')) || phaseGroups[DEFAULT_PHASE_INDEX];
+        target.classList.add('expanded');
       }
     }
     syncPhaseBars();
@@ -1199,27 +1214,21 @@ function applyFilters() {
   }
 
   const noResult = isFiltering && total === 0;
-  list.classList.toggle('filtering', isFiltering && !isDistrictMode);
+  list.classList.toggle('filtering', isFiltering && !isDistrictMode && !isSearchMode);
   list.classList.toggle('no-result', noResult);
   searchStatus.classList.toggle('no-result', noResult);
 
   const typeLabelText = typeFilter === 'nursery' ? '托兒所' : (typeFilter === 'school' ? '學校' : '');
   if (!isFiltering) {
     searchStatus.textContent = '';
+  } else if (isSearchMode) {
+    searchStatus.textContent = total === 0
+      ? `查無符合「${q}」的結果`
+      : `找到 ${total} 間符合「${q}」· 已不分區份與階段`;
   } else if (noResult) {
-    if (isDistrictMode && !q) {
-      searchStatus.textContent = typeLabelText
-        ? `${districtFilter}區查無${typeLabelText}`
-        : `${districtFilter}區暫無納入名單的機構`;
-    } else {
-      searchStatus.textContent = q
-        ? `查無符合「${q}」的${typeLabelText || '結果'}`
-        : `查無符合的${typeLabelText || '結果'}`;
-    }
-  } else if (isSearching) {
     searchStatus.textContent = typeLabelText
-      ? `在${typeLabelText}中找到 ${total} 間符合「${q}」`
-      : `找到 ${total} 間符合「${q}」的結果`;
+      ? `${districtFilter}區查無${typeLabelText}`
+      : `${districtFilter}區暫無納入名單的機構`;
   } else if (isDistrictMode) {
     searchStatus.textContent = `${districtFilter}區：${total} 間`
       + (typeLabelText ? `（僅${typeLabelText}）` : '')
@@ -1231,12 +1240,19 @@ function applyFilters() {
   }
 }
 
-// 切換區份時調整列的歸屬：
-//   選「全部」→ 依 _home（原階段容器）與 _no（原次序）歸位，回復分階段版面
-//   選單一區份 → 只把該區的列移入 #district-list，維持階段新→舊的原次序
-function rebuildDistrictRoster() {
+// 清單的三種歸屬模式（只在模式切換時真正搬動節點，避免每次輸入都重排 60 個節點）：
+//   'phase'    全部 → 依 _home（原階段容器）與 _no（原次序）歸位
+//   'district' 單一區份 → 只把該區的列移入 #district-list
+//   'search'   關鍵字搜尋 → 全部列依階段新→舊次序移入 #district-list，僅命中者顯示
+let rosterMode = null;
+function syncRoster(mode) {
+  // 快取鍵必須含區份名稱：由「塔石」改選「氹仔」時模式同為 district，
+  // 若只比對模式就會跳過重建，清單裡仍是上一個區份的列（結果全被隱藏→看似空白）
+  const key = mode + (mode === 'district' ? ':' + districtFilter : '');
+  if (rosterMode === key) return;
+  rosterMode = key;
   districtList.textContent = '';
-  if (districtFilter === 'all') {
+  if (mode === 'phase') {
     const byHome = new Map();
     schoolRows.forEach(r => {
       if (!r) return;
@@ -1249,10 +1265,13 @@ function rebuildDistrictRoster() {
     });
     return;
   }
-  schoolRows.forEach((r, idx) => {
-    if (!r) return;
-    if (schools[idx].district === districtFilter) districtList.appendChild(r);
-  });
+  if (mode === 'district') {
+    schoolRows.forEach((r, idx) => {
+      if (r && schools[idx].district === districtFilter) districtList.appendChild(r);
+    });
+    return;
+  }
+  schoolRows.forEach(r => { if (r) districtList.appendChild(r); });
 }
 
 // 篩選膠囊的視覺狀態與提示文字
@@ -1263,7 +1282,9 @@ function syncFilterUI() {
     p.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   if (statHint) {
-    statHint.textContent = typeFilter === 'school' ? '已排除托兒所 · 點「全部」還原'
+    statHint.textContent = isSearching
+      ? '搜尋中 · 區份與類型暫停用'
+      : typeFilter === 'school' ? '已排除托兒所 · 點「全部」還原'
       : typeFilter === 'nursery' ? '僅顯示托兒所 · 點「全部」還原'
       : '點擊可篩選學校／托兒所';
     statHint.classList.add('visible');
@@ -1281,11 +1302,10 @@ statPills.forEach(pill => {
   });
 });
 
-// 區份下拉：先重整列的歸屬（移入／移回階段容器），再套用篩選
+// 區份下拉：列的歸屬搬移由 applyFilters → syncRoster 統一處理
 districtSelect.addEventListener('change', () => {
   districtFilter = districtSelect.value;
   refreshStatCounts();   // 三個膠囊改為顯示該區的筆數（選「全部」回復全澳數字）
-  rebuildDistrictRoster();
   applyFilters();
   list.scrollTop = 0;
 });
