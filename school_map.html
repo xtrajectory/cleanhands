@@ -125,6 +125,38 @@
     font-size: 14px; font-weight: 600; color: #fff; line-height: 1.4;
     font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
   }
+  /* 標題列：機構名稱在左、區份下拉選單在右 */
+  .drawer-title-row {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .drawer-title-row h2 { flex: 1 1 auto; min-width: 0; }
+  /* 下拉選單前的「區份」說明文字 */
+  .district-label {
+    flex-shrink: 0; font-size: 11px; line-height: 1.5;
+    color: rgba(255,255,255,0.80); letter-spacing: 0.02em;
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    white-space: nowrap;
+  }
+  #district-select {
+    flex-shrink: 0; max-width: 44%; min-width: 0;
+    font-size: 11px; line-height: 1.5;
+    padding: 3px 6px; border-radius: 7px;
+    color: #fff; background: rgba(255,255,255,0.20);
+    border: 1px solid rgba(255,255,255,0.55);
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #fff 50%),
+                      linear-gradient(135deg, #fff 50%, transparent 50%);
+    background-position: calc(100% - 12px) 50%, calc(100% - 8px) 50%;
+    background-size: 4px 4px, 4px 4px;
+    background-repeat: no-repeat;
+    padding-right: 20px;
+  }
+  #district-select:hover { background-color: rgba(255,255,255,0.32); }
+  #district-select:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  /* 下拉展開後的可選項（原生選單以作業系統繪製，需指定深色字） */
+  #district-select option { color: var(--text-primary); background: #fff; }
   .drawer-stats {
     display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;
   }
@@ -215,6 +247,13 @@
   }
   #school-list.no-result #empty-state { display: block; }
 
+  /* 區份視圖：選定單一區份時，清單合併為一條，不再按階段分組。
+     各筆資料由原本的階段容器移入此處，選回「全部」時再歸位。 */
+  #district-list {
+    display: none; flex-direction: column; flex-shrink: 0;
+  }
+  #district-list.active { display: flex; }
+
   .phase-group {
     display: flex; flex-direction: column;
     border-bottom: 1px solid var(--border);
@@ -304,6 +343,8 @@
     font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  /* 已永久歇業的機構：名稱以紅色標示 */
+  .row-name.name-closed { color: #c62828; }
   .row-meta {
     display: flex; align-items: center; gap: 5px; margin-top: 2px;
   }
@@ -502,7 +543,20 @@
 
 <div id="drawer" class="open">
   <div id="drawer-header">
-    <h2>📍 澳門學校及托兒所</h2>
+    <div class="drawer-title-row">
+      <h2>📍 澳門學校及托兒所</h2>
+      <label class="district-label" for="district-select">區份</label>
+      <select id="district-select" aria-label="按區份篩選" title="按區份篩選（選「全部」則按階段顯示）">
+        <option value="all">全部</option>
+        <option value="黑沙環">黑沙環</option>
+        <option value="筷子基">筷子基</option>
+        <option value="塔石">塔石</option>
+        <option value="風順堂">風順堂</option>
+        <option value="海傍">海傍</option>
+        <option value="氹仔">氹仔</option>
+        <option value="路環">路環</option>
+      </select>
+    </div>
     <div class="drawer-stats">
       <button type="button" class="stat-pill active" data-filter="all" aria-pressed="true" title="顯示全部（學校＋托兒所）">
         <i class="ti ti-map-pin"></i> 全部 <strong>37</strong>
@@ -533,6 +587,7 @@
 
   <div id="school-list">
     <div id="empty-state">查無符合的學校或托兒所<br>請試試其他關鍵字</div>
+    <div id="district-list"></div>
   </div>
 
   <div id="phase-bar-bottom"></div>
@@ -635,6 +690,18 @@
      Google 寫「黑沙環斜坡」，屬同一街道不同譯寫，本表採校方官網寫法）；
      德明學校、澳門福建婦誼第一托兒所未設官方網站，改以 linkType:"info" 連結教青局學校清單
      及社工局設施頁，按鈕顯示「資料」。
+  10. 區份與停業標示（2026-12-02）：
+     (a) 每筆資料新增 district 欄，數值取自《澳門學校及托兒所門口禁煙地點名單.xlsx》
+         「禁煙名單」工作表的「區份」欄（H 欄），共 60 筆一一對應。分佈：黑沙環 23、
+         筷子基 9、塔石 13、風順堂 6、氹仔 9；海傍與路環目前無納入名單的機構，
+         選單仍保留該兩項以維持行政區劃完整，選取時顯示「暫無納入名單的機構」。
+     (b) 側欄標題右方新增區份下拉選單。選單一區份時，清單改為單一連續列表、不分階段，
+         階段橫條一併隱藏（各筆由原本的階段容器移入 #district-list，選回「全部」即依原
+         階段與次序歸位）；選「全部」則完全沿用按階段分組的既有版面。
+         區份篩選可與類型膠囊、關鍵字搜尋交集使用。
+     (c) 培道中學小學部分教處已永久歇業，名稱按 Excel 寫法改為
+         「培道中學小學部分教處（永久歇業）」，並以 closed:true 標記，清單中以紅色顯示
+         （.row-name.name-closed）。定位仍沿用原 Google 地點與座標，僅作位置參考。
 -->
 <div id="map-wrap" onclick="closeDrawer()">
   <iframe id="gis-map"
@@ -672,77 +739,77 @@ const phase4Names = [
 ];
 
 const allSchools = [
-  { name: "澳門工聯職業技術中學", search: "工聯職業技術培訓中心 澳門台山", addr: "澳門台山李寶椿街", url: "https://www.kljc.edu.mo/", type: "school", coord: "22.2117314,113.5468978" },
-  { name: "海星中學（附屬小學）", search: "海星中學 附屬小學 澳門燒灰爐巷10-12號", addr: "澳門燒灰爐巷10-12號", url: "https://edm.edu.mo/", type: "school", place: "海星中學（附屬小學）", coord: "22.1868635,113.5368359" },
-  { name: "澳門教區梁文燕托兒所親子館", search: "梁文燕托兒所 澳門公園街", addr: "澳門公園街", url: "https://www.cdhl.mo/", type: "nursery", place: "澳門教區梁文燕托兒所親子館", coord: "22.1871256,113.5369469" },
-  { name: "氹仔中葡學校", search: "氹仔中葡學校 氹仔巴波沙總督前地", addr: "氹仔巴波沙總督前地", url: "https://www.lct.k12.edu.mo/lct/", type: "school", place: "氹仔中葡學校", coord: "22.1517192,113.5552395" },
-  { name: "澳門街坊總會孟智豪夫人托兒所", search: "澳門街坊總會孟智豪夫人托兒所 澳門菜園涌巷70號", addr: "澳門菜園涌巷70號澳門大廈地下", url: "https://www.ugamm.org.mo/portal/ctr/cms/info/goToInfoView?info_id=9d917c2cf88449f482fbe8c9eaa0e891", type: "nursery", place: "澳門街坊總會孟智豪夫人托兒所", coord: "22.2145011,113.5459917" },
-  { name: "協同特殊教育學校", search: "協同特殊教育學校 澳門青洲收容所街35號", addr: "澳門青洲收容所街35號", url: "https://csse.k12.edu.mo/", type: "special", cid: "0x34017bac46538045:0xe823f605088cbd10", coord: "22.2101977,113.5422056" },
-  { name: "同善堂第五托兒所", search: "同善堂第五托兒所", addr: "黑沙環1A號同善堂崔德祺主席紀念樓", url: "https://www.tst.org.mo/index.php/our-services/our-services-4", type: "nursery", place: "同善堂第五托兒所", coord: "22.2084471,113.5493868" },
-  { name: "婦聯學校", search: "婦聯學校 澳門馬揸度博士大馬路362號", addr: "澳門馬揸度博士大馬路362號", url: "https://fuluen.edu.mo/pages/433", type: "school", place: "婦聯學校", coord: "22.2056367,113.5572442" },
-  { name: "鏡平學校（小學部）", search: "鏡平學校小學 澳門俾利喇街", addr: "澳門俾利喇街126-128A號", url: "http://www.keangpeng.edu.mo/introduction/primary", type: "school", cid: "0x34017b2018e72bdf:0xa7bb78379031026c", coord: "22.2051870,113.5496790" },
-  { name: "庇道學校", search: "庇道學校 澳門高地烏街118號", addr: "澳門高地烏街118號", url: "https://www.brito.edu.mo/", type: "school", place: "庇道學校", coord: "22.2040763,113.5488885" },
-  { name: "培道中學小學部分教處", search: "培道中學 小學部分教處 澳門美麗街11號", addr: "澳門美麗街11號", url: "https://primary.pooito.edu.mo/html5/", type: "school", place: "培道中學小學部分教處", coord: "22.1932938,113.5419892" },
-  { name: "聖羅撒托兒所", search: "聖羅撒托兒所 東望洋新街348號 澳門", addr: "東望洋新街348號地下", url: "https://infantariodesantarosa.org.mo/", type: "nursery", place: "聖羅撒托兒所", coord: "22.1931984,113.5449472" },
-  { name: "下環浸會學校", search: "下環浸會學校 澳門下環街46號", addr: "澳門下環街46-48號地下", url: "https://school.hwbs.edu.mo/", type: "school", place: "下環浸會學校", coord: "22.1893303,113.5340925" },
-  { name: "仁慈堂李愛禮西灣托兒所", search: "仁慈堂李愛禮西灣托兒所 澳門民國大馬路58-60號", addr: "澳門民國大馬路58-60號", url: "http://www.scmm.mo/frontend/content/index.php?id=34&hl=cn", type: "nursery", cid: "0x34017b9b1386b7bf:0x73f76699fc4cf70", coord: "22.1815713,113.5323232" },
-  { name: "氹仔坊眾學校（分校）", search: "氹仔律政司街", addr: "氹仔律政司街", url: "https://fctweb.org/2024/index.php", type: "school", cid: "0x34017142ce33a993:0xd706fd3eecbece0", coord: "22.1541737,113.5573105" },
-  { name: "明愛學校", search: "明愛學校 氹仔里斯本街387號 澳門", addr: "氹仔里斯本街387號", url: "https://www.caritas.org.mo/education-service/199", type: "school", place: "明愛學校", coord: "22.1591425,113.5466083" },
+  { name: "澳門工聯職業技術中學", district: "黑沙環", search: "工聯職業技術培訓中心 澳門台山", addr: "澳門台山李寶椿街", url: "https://www.kljc.edu.mo/", type: "school", coord: "22.2117314,113.5468978" },
+  { name: "海星中學（附屬小學）", district: "風順堂", search: "海星中學 附屬小學 澳門燒灰爐巷10-12號", addr: "澳門燒灰爐巷10-12號", url: "https://edm.edu.mo/", type: "school", place: "海星中學（附屬小學）", coord: "22.1868635,113.5368359" },
+  { name: "澳門教區梁文燕托兒所親子館", district: "風順堂", search: "梁文燕托兒所 澳門公園街", addr: "澳門公園街", url: "https://www.cdhl.mo/", type: "nursery", place: "澳門教區梁文燕托兒所親子館", coord: "22.1871256,113.5369469" },
+  { name: "氹仔中葡學校", district: "氹仔", search: "氹仔中葡學校 氹仔巴波沙總督前地", addr: "氹仔巴波沙總督前地", url: "https://www.lct.k12.edu.mo/lct/", type: "school", place: "氹仔中葡學校", coord: "22.1517192,113.5552395" },
+  { name: "澳門街坊總會孟智豪夫人托兒所", district: "黑沙環", search: "澳門街坊總會孟智豪夫人托兒所 澳門菜園涌巷70號", addr: "澳門菜園涌巷70號澳門大廈地下", url: "https://www.ugamm.org.mo/portal/ctr/cms/info/goToInfoView?info_id=9d917c2cf88449f482fbe8c9eaa0e891", type: "nursery", place: "澳門街坊總會孟智豪夫人托兒所", coord: "22.2145011,113.5459917" },
+  { name: "協同特殊教育學校", district: "筷子基", search: "協同特殊教育學校 澳門青洲收容所街35號", addr: "澳門青洲收容所街35號", url: "https://csse.k12.edu.mo/", type: "special", cid: "0x34017bac46538045:0xe823f605088cbd10", coord: "22.2101977,113.5422056" },
+  { name: "同善堂第五托兒所", district: "筷子基", search: "同善堂第五托兒所", addr: "黑沙環1A號同善堂崔德祺主席紀念樓", url: "https://www.tst.org.mo/index.php/our-services/our-services-4", type: "nursery", place: "同善堂第五托兒所", coord: "22.2084471,113.5493868" },
+  { name: "婦聯學校", district: "黑沙環", search: "婦聯學校 澳門馬揸度博士大馬路362號", addr: "澳門馬揸度博士大馬路362號", url: "https://fuluen.edu.mo/pages/433", type: "school", place: "婦聯學校", coord: "22.2056367,113.5572442" },
+  { name: "鏡平學校（小學部）", district: "黑沙環", search: "鏡平學校小學 澳門俾利喇街", addr: "澳門俾利喇街126-128A號", url: "http://www.keangpeng.edu.mo/introduction/primary", type: "school", cid: "0x34017b2018e72bdf:0xa7bb78379031026c", coord: "22.2051870,113.5496790" },
+  { name: "庇道學校", district: "塔石", search: "庇道學校 澳門高地烏街118號", addr: "澳門高地烏街118號", url: "https://www.brito.edu.mo/", type: "school", place: "庇道學校", coord: "22.2040763,113.5488885" },
+  { name: "培道中學小學部分教處（永久歇業）", district: "塔石", closed: true, search: "培道中學 小學部分教處 澳門美麗街11號", addr: "澳門美麗街11號", url: "https://primary.pooito.edu.mo/html5/", type: "school", place: "培道中學小學部分教處", coord: "22.1932938,113.5419892" },
+  { name: "聖羅撒托兒所", district: "塔石", search: "聖羅撒托兒所 東望洋新街348號 澳門", addr: "東望洋新街348號地下", url: "https://infantariodesantarosa.org.mo/", type: "nursery", place: "聖羅撒托兒所", coord: "22.1931984,113.5449472" },
+  { name: "下環浸會學校", district: "風順堂", search: "下環浸會學校 澳門下環街46號", addr: "澳門下環街46-48號地下", url: "https://school.hwbs.edu.mo/", type: "school", place: "下環浸會學校", coord: "22.1893303,113.5340925" },
+  { name: "仁慈堂李愛禮西灣托兒所", district: "風順堂", search: "仁慈堂李愛禮西灣托兒所 澳門民國大馬路58-60號", addr: "澳門民國大馬路58-60號", url: "http://www.scmm.mo/frontend/content/index.php?id=34&hl=cn", type: "nursery", cid: "0x34017b9b1386b7bf:0x73f76699fc4cf70", coord: "22.1815713,113.5323232" },
+  { name: "氹仔坊眾學校（分校）", district: "氹仔", search: "氹仔律政司街", addr: "氹仔律政司街", url: "https://fctweb.org/2024/index.php", type: "school", cid: "0x34017142ce33a993:0xd706fd3eecbece0", coord: "22.1541737,113.5573105" },
+  { name: "明愛學校", district: "氹仔", search: "明愛學校 氹仔里斯本街387號 澳門", addr: "氹仔里斯本街387號", url: "https://www.caritas.org.mo/education-service/199", type: "school", place: "明愛學校", coord: "22.1591425,113.5466083" },
 
   // ── 第二階段（2026年11月16日起；原「第三階段」）：14 間學校 + 7 間托兒所 ──
   // 名單依據：衛生局／澳門特區政府入口網站公告（2026-11-16 生效，累計 37 間）
   // 地址及網址依據：教青局《學校清單 2026/2027 學年》、社工局托兒服務設施頁、各校／機構官網
-  { name: "二龍喉公立學校", search: "二龍喉公立學校 澳門山洞巷二龍喉公園", addr: "澳門山洞巷二龍喉公園", url: "https://eof.k12.edu.mo/", type: "school", place: "二龍喉公立學校", coord: "22.1998721,113.5508153" },
-  { name: "陳瑞祺永援中學", search: "陳瑞祺永援中學 澳門得勝馬路28號", addr: "澳門得勝馬路28號", url: "https://www.cskphc.edu.mo/", type: "school", cid: "0x34017b000984bad5:0x21fe1c28728c3578", coord: "22.1981990,113.5493163" },
-  { name: "粵華中學", search: "粵華中學 澳門得勝馬路18號", addr: "澳門得勝馬路18號", url: "https://www.yuetwah.edu.mo", type: "school", place: "粵華中學", coord: "22.1970999,113.5478177" },
-  { name: "魯彌士主教幼稚園", search: "魯彌士主教幼稚園 澳門士多鳥拜斯大馬路", addr: "澳門士多鳥拜斯大馬路", url: "https://jidjcn.com/", type: "school", place: "魯彌士主教幼稚園", coord: "22.1998520,113.5500806" },
-  { name: "鮑思高粵華小學", search: "鮑思高粵華小學 澳門亞馬喇馬路6號", addr: "澳門亞馬喇馬路6號", url: "https://www.dbyw.edu.mo", type: "school", place: "鮑思高粵華小學", coord: "22.2032011,113.5524916" },
-  { name: "濠江中學", search: "濠江中學 澳門亞馬喇馬路3號", addr: "澳門亞馬喇馬路3號", url: "https://www.houkong.edu.mo", type: "school", cid: "0x34017b006bcd0379:0x16097e3594729d48", coord: "22.2022816,113.5529263" },
-  { name: "氹仔坊眾學校", search: "氹仔坊眾學校 氹仔沙維斯街220號", addr: "氹仔沙維斯街220號", url: "https://www.fctweb.org", type: "school", place: "氹仔坊眾學校", coord: "22.1584520,113.5524852" },
-  { name: "濠江中學附屬英才學校", search: "濠江中學附屬英才學校 氹仔成都街113號 澳門", addr: "氹仔成都街113號", url: "http://www.houkong.edu.mo/psa/", type: "school", cid: "0x3401700985e45a83:0x30729235f70cf354", coord: "22.1560268,113.5553976" },
-  { name: "培華中學附屬小學暨幼稚園", search: "培華中學附屬小學暨幼稚園 氹仔米尼奧街93號 澳門", addr: "氹仔米尼奧街93號", url: "http://www.puiva.edu.mo", type: "school", cid: "0x34017aa05d76a299:0xd9651b0040de51b3", coord: "22.1603609,113.5514366" },
-  { name: "培道中學氹仔分校", search: "培道中學氹仔分校 氹仔永誠街461至483號 澳門", addr: "氹仔永誠街461至483號", url: "http://pooito.edu.mo", type: "school", cid: "0x34017bfdcdf14c03:0x3ff784956081f23c", coord: "22.1608425,113.5513710" },
-  { name: "沙梨頭坊眾學校", search: "沙梨頭坊眾學校 澳門麻子街99號", addr: "澳門沙梨頭麻子街99號", url: "http://www.fcp.edu.mo", type: "school", place: "沙梨頭坊眾學校", coord: "22.2022842,113.5397785" },
-  { name: "沙梨頭浸信學校", search: "沙梨頭浸信學校 澳門沙梨頭海邊街169號S", addr: "澳門沙梨頭海邊街169號S", url: "https://appl.dsej.gov.mo/eduenquiry/edu/eduweb/schinf/schooladdrlist.jsp?lang=c", type: "school", linkType: "info", coord: "22.2033979,113.5395921" },
-  { name: "聖瑪沙利羅學校", search: "聖瑪沙利羅學校 澳門下環街103號", addr: "澳門下環街103號", url: "http://www.esmm.edu.mo", type: "school", place: "聖瑪沙利羅學校", coord: "22.1883166,113.5326460" },
-  { name: "聖若瑟教區中學第六校", search: "聖若瑟教區中學第六校 澳門青洲河邊馬路14-17號", addr: "澳門青洲河邊馬路14-17號", url: "http://www.cdsj6.edu.mo", type: "school", place: "聖若瑟教區中學第六校", coord: "22.2112091,113.538914" },
-  { name: "工聯童真托兒所", search: "工聯童真托兒所 氹仔布拉干薩街濠景花園 澳門", addr: "氹仔布拉干薩街濠景花園第二十至二十二座荷花苑地下及閣樓", url: "https://www.faomnursery.com/", type: "nursery", place: "工聯童真托兒所", coord: "22.1575286,113.5539216" },
-  { name: "婦聯小白兔托兒所", search: "婦聯小白兔托兒所 氹仔南京街濠庭都會 澳門", addr: "氹仔南京街481及501號濠景花園第二期（濠庭都會）第10及12座地下及閣樓", url: "https://www.womenchildcare.com.mo/", type: "nursery", place: "婦聯小白兔托兒所", coord: "22.1598858,113.5553681" },
-  { name: "聖瑪沙利羅慈惠托兒所", search: "聖瑪沙利羅慈惠托兒所 澳門下環街105號", addr: "澳門下環街105號", url: "http://www.esmm.edu.mo", type: "nursery", place: "聖瑪沙利羅慈惠托兒所", coord: "22.1883166,113.5326460" },
-  { name: "啟迪波波托兒所2", search: "啟迪波波托兒所2 澳門沙梨頭海邊大馬路352號", addr: "澳門沙梨頭海邊大馬路352號新都成花園地下C座", url: "https://www.ias.gov.mo/zh/social-service-facilities/social-service-facilities-under-swb-all?first=B0&isSubsidized=all&second=B1&third=6654d369-1d72-fa57-00c0-500e37ef2ab8", type: "nursery", linkType: "info", coord: "22.2036616,113.5412726" },
-  { name: "小海燕托兒所", search: "小海燕托兒所 澳門布魯塞爾街恆基花園", addr: "澳門布魯塞爾街恆基花園第一座三樓", url: "https://www.ugamm.org.mo/", type: "nursery", place: "小海燕托兒所", coord: "22.1902028,113.5533003" },
-  { name: "聖若瑟國際托兒所", search: "聖若瑟國際托兒所 澳門倫敦街16號環宇豪庭", addr: "澳門倫敦街16號環宇豪庭PR/C", url: "https://cisjmacau.com", type: "nursery", place: "聖若瑟國際托兒所", coord: "22.1881273,113.5522847" },
-  { name: "澳門仁慈堂托兒所", search: "澳門仁慈堂托兒所 澳門馬濟時總督大馬路富達花園357號", addr: "新口岸馬濟時總督大馬路富達花園357號地下（另設宋玉生廣場322-362號誠豐商業中心2樓）", url: "http://www.scmm.mo", type: "nursery", place: "澳門仁慈堂托兒所", coord: "22.1901639,113.5515621" },
+  { name: "二龍喉公立學校", district: "塔石", search: "二龍喉公立學校 澳門山洞巷二龍喉公園", addr: "澳門山洞巷二龍喉公園", url: "https://eof.k12.edu.mo/", type: "school", place: "二龍喉公立學校", coord: "22.1998721,113.5508153" },
+  { name: "陳瑞祺永援中學", district: "塔石", search: "陳瑞祺永援中學 澳門得勝馬路28號", addr: "澳門得勝馬路28號", url: "https://www.cskphc.edu.mo/", type: "school", cid: "0x34017b000984bad5:0x21fe1c28728c3578", coord: "22.1981990,113.5493163" },
+  { name: "粵華中學", district: "塔石", search: "粵華中學 澳門得勝馬路18號", addr: "澳門得勝馬路18號", url: "https://www.yuetwah.edu.mo", type: "school", place: "粵華中學", coord: "22.1970999,113.5478177" },
+  { name: "魯彌士主教幼稚園", district: "塔石", search: "魯彌士主教幼稚園 澳門士多鳥拜斯大馬路", addr: "澳門士多鳥拜斯大馬路", url: "https://jidjcn.com/", type: "school", place: "魯彌士主教幼稚園", coord: "22.1998520,113.5500806" },
+  { name: "鮑思高粵華小學", district: "黑沙環", search: "鮑思高粵華小學 澳門亞馬喇馬路6號", addr: "澳門亞馬喇馬路6號", url: "https://www.dbyw.edu.mo", type: "school", place: "鮑思高粵華小學", coord: "22.2032011,113.5524916" },
+  { name: "濠江中學", district: "黑沙環", search: "濠江中學 澳門亞馬喇馬路3號", addr: "澳門亞馬喇馬路3號", url: "https://www.houkong.edu.mo", type: "school", cid: "0x34017b006bcd0379:0x16097e3594729d48", coord: "22.2022816,113.5529263" },
+  { name: "氹仔坊眾學校", district: "氹仔", search: "氹仔坊眾學校 氹仔沙維斯街220號", addr: "氹仔沙維斯街220號", url: "https://www.fctweb.org", type: "school", place: "氹仔坊眾學校", coord: "22.1584520,113.5524852" },
+  { name: "濠江中學附屬英才學校", district: "氹仔", search: "濠江中學附屬英才學校 氹仔成都街113號 澳門", addr: "氹仔成都街113號", url: "http://www.houkong.edu.mo/psa/", type: "school", cid: "0x3401700985e45a83:0x30729235f70cf354", coord: "22.1560268,113.5553976" },
+  { name: "培華中學附屬小學暨幼稚園", district: "氹仔", search: "培華中學附屬小學暨幼稚園 氹仔米尼奧街93號 澳門", addr: "氹仔米尼奧街93號", url: "http://www.puiva.edu.mo", type: "school", cid: "0x34017aa05d76a299:0xd9651b0040de51b3", coord: "22.1603609,113.5514366" },
+  { name: "培道中學氹仔分校", district: "氹仔", search: "培道中學氹仔分校 氹仔永誠街461至483號 澳門", addr: "氹仔永誠街461至483號", url: "http://pooito.edu.mo", type: "school", cid: "0x34017bfdcdf14c03:0x3ff784956081f23c", coord: "22.1608425,113.5513710" },
+  { name: "沙梨頭坊眾學校", district: "筷子基", search: "沙梨頭坊眾學校 澳門麻子街99號", addr: "澳門沙梨頭麻子街99號", url: "http://www.fcp.edu.mo", type: "school", place: "沙梨頭坊眾學校", coord: "22.2022842,113.5397785" },
+  { name: "沙梨頭浸信學校", district: "筷子基", search: "沙梨頭浸信學校 澳門沙梨頭海邊街169號S", addr: "澳門沙梨頭海邊街169號S", url: "https://appl.dsej.gov.mo/eduenquiry/edu/eduweb/schinf/schooladdrlist.jsp?lang=c", type: "school", linkType: "info", coord: "22.2033979,113.5395921" },
+  { name: "聖瑪沙利羅學校", district: "風順堂", search: "聖瑪沙利羅學校 澳門下環街103號", addr: "澳門下環街103號", url: "http://www.esmm.edu.mo", type: "school", place: "聖瑪沙利羅學校", coord: "22.1883166,113.5326460" },
+  { name: "聖若瑟教區中學第六校", district: "筷子基", search: "聖若瑟教區中學第六校 澳門青洲河邊馬路14-17號", addr: "澳門青洲河邊馬路14-17號", url: "http://www.cdsj6.edu.mo", type: "school", place: "聖若瑟教區中學第六校", coord: "22.2112091,113.538914" },
+  { name: "工聯童真托兒所", district: "氹仔", search: "工聯童真托兒所 氹仔布拉干薩街濠景花園 澳門", addr: "氹仔布拉干薩街濠景花園第二十至二十二座荷花苑地下及閣樓", url: "https://www.faomnursery.com/", type: "nursery", place: "工聯童真托兒所", coord: "22.1575286,113.5539216" },
+  { name: "婦聯小白兔托兒所", district: "氹仔", search: "婦聯小白兔托兒所 氹仔南京街濠庭都會 澳門", addr: "氹仔南京街481及501號濠景花園第二期（濠庭都會）第10及12座地下及閣樓", url: "https://www.womenchildcare.com.mo/", type: "nursery", place: "婦聯小白兔托兒所", coord: "22.1598858,113.5553681" },
+  { name: "聖瑪沙利羅慈惠托兒所", district: "風順堂", search: "聖瑪沙利羅慈惠托兒所 澳門下環街105號", addr: "澳門下環街105號", url: "http://www.esmm.edu.mo", type: "nursery", place: "聖瑪沙利羅慈惠托兒所", coord: "22.1883166,113.5326460" },
+  { name: "啟迪波波托兒所2", district: "筷子基", search: "啟迪波波托兒所2 澳門沙梨頭海邊大馬路352號", addr: "澳門沙梨頭海邊大馬路352號新都成花園地下C座", url: "https://www.ias.gov.mo/zh/social-service-facilities/social-service-facilities-under-swb-all?first=B0&isSubsidized=all&second=B1&third=6654d369-1d72-fa57-00c0-500e37ef2ab8", type: "nursery", linkType: "info", coord: "22.2036616,113.5412726" },
+  { name: "小海燕托兒所", district: "塔石", search: "小海燕托兒所 澳門布魯塞爾街恆基花園", addr: "澳門布魯塞爾街恆基花園第一座三樓", url: "https://www.ugamm.org.mo/", type: "nursery", place: "小海燕托兒所", coord: "22.1902028,113.5533003" },
+  { name: "聖若瑟國際托兒所", district: "塔石", search: "聖若瑟國際托兒所 澳門倫敦街16號環宇豪庭", addr: "澳門倫敦街16號環宇豪庭PR/C", url: "https://cisjmacau.com", type: "nursery", place: "聖若瑟國際托兒所", coord: "22.1881273,113.5522847" },
+  { name: "澳門仁慈堂托兒所", district: "塔石", search: "澳門仁慈堂托兒所 澳門馬濟時總督大馬路富達花園357號", addr: "新口岸馬濟時總督大馬路富達花園357號地下（另設宋玉生廣場322-362號誠豐商業中心2樓）", url: "http://www.scmm.mo", type: "nursery", place: "澳門仁慈堂托兒所", coord: "22.1901639,113.5515621" },
 
   // ── 第三階段（2026年11月30日起；原「第四階段」）：17 間學校 + 6 間托兒所 ──
   // 名單依據：衛生局／澳門特區政府入口網站公告（2026-11-29 公布，2026-11-30 生效，累計 60 間）
   // 地址依據：教青局《學校清單 2026/2027 學年》、「十五所裙樓校舍資料」、社工局托兒服務資訊網、各校／機構官網
   // 定位依據：以無頭瀏覽器實測 Google 地圖對每個名稱的落點，與本表座標比對後決定用名稱（place）或座標（coord）
-  { name: "聖若瑟教區中學第五校", search: "聖若瑟教區中學第五校 澳門台山中街253號", addr: "澳門李寶椿街320-358號及台山中街253號", url: "https://www.cdsj5.edu.mo", type: "school", place: "聖若瑟教區中學第五校", coord: "22.2117766,113.5453064" },
-  { name: "化地瑪聖母女子學校", search: "化地瑪聖母女子學校 澳門花地瑪教會街45號", addr: "澳門花地瑪教會街45號及51號", url: "http://www.fatima.edu.mo", type: "school", place: "化地瑪聖母女子學校", coord: "22.2117727,113.5462447" },
-  { name: "聖德蘭學校", search: "聖德蘭學校 澳門青洲大馬路592號", addr: "澳門青洲大馬路592號", url: "http://www.santateresa.k12.edu.mo", type: "school", cid: "0x34017b1bf25a595b:0xdf4f08731fce4832", coord: "22.2111748,113.5418997" },
-  { name: "澳門中華總商會附設青洲中學", search: "澳門中華總商會附設青洲中學 青洲大馬路496號", addr: "澳門青洲大馬路496號", url: "https://www.iv.edu.mo", type: "school", place: "澳門中華總商會附設青洲中學", coord: "22.2110299,113.5423564" },
-  { name: "廣大中學", search: "廣大中學 澳門筷子基街筷子基社屋", addr: "澳門筷子基街筷子基社屋", url: "http://www.kwongtai.edu.mo", type: "school", cid: "0x34017b1e62bcb341:0x9d251473002ca28c", coord: "22.2062409,113.5391076", zoom: 18 },
-  { name: "澳門中華總商會附設商訓學校", search: "商訓學校 澳門馬揸度博士大馬路539號", addr: "澳門馬揸度博士大馬路539號", url: "http://www.esf.edu.mo", type: "school", place: "澳門中華總商會附設商訓學校", coord: "22.2048368,113.5560497" },
-  { name: "澳門中德學校", search: "澳門中德學校 漁翁街90號", addr: "澳門漁翁街90號", url: "http://www.chongtak.edu.mo", type: "school", place: "澳門中德學校", coord: "22.2049533,113.5596654" },
+  { name: "聖若瑟教區中學第五校", district: "黑沙環", search: "聖若瑟教區中學第五校 澳門台山中街253號", addr: "澳門李寶椿街320-358號及台山中街253號", url: "https://www.cdsj5.edu.mo", type: "school", place: "聖若瑟教區中學第五校", coord: "22.2117766,113.5453064" },
+  { name: "化地瑪聖母女子學校", district: "黑沙環", search: "化地瑪聖母女子學校 澳門花地瑪教會街45號", addr: "澳門花地瑪教會街45號及51號", url: "http://www.fatima.edu.mo", type: "school", place: "化地瑪聖母女子學校", coord: "22.2117727,113.5462447" },
+  { name: "聖德蘭學校", district: "筷子基", search: "聖德蘭學校 澳門青洲大馬路592號", addr: "澳門青洲大馬路592號", url: "http://www.santateresa.k12.edu.mo", type: "school", cid: "0x34017b1bf25a595b:0xdf4f08731fce4832", coord: "22.2111748,113.5418997" },
+  { name: "澳門中華總商會附設青洲中學", district: "筷子基", search: "澳門中華總商會附設青洲中學 青洲大馬路496號", addr: "澳門青洲大馬路496號", url: "https://www.iv.edu.mo", type: "school", place: "澳門中華總商會附設青洲中學", coord: "22.2110299,113.5423564" },
+  { name: "廣大中學", district: "筷子基", search: "廣大中學 澳門筷子基街筷子基社屋", addr: "澳門筷子基街筷子基社屋", url: "http://www.kwongtai.edu.mo", type: "school", cid: "0x34017b1e62bcb341:0x9d251473002ca28c", coord: "22.2062409,113.5391076", zoom: 18 },
+  { name: "澳門中華總商會附設商訓學校", district: "黑沙環", search: "商訓學校 澳門馬揸度博士大馬路539號", addr: "澳門馬揸度博士大馬路539號", url: "http://www.esf.edu.mo", type: "school", place: "澳門中華總商會附設商訓學校", coord: "22.2048368,113.5560497" },
+  { name: "澳門中德學校", district: "黑沙環", search: "澳門中德學校 漁翁街90號", addr: "澳門漁翁街90號", url: "http://www.chongtak.edu.mo", type: "school", place: "澳門中德學校", coord: "22.2049533,113.5596654" },
   // 澳坊中學於 2026-09-01 由「澳門坊眾學校」更名；小幼部（東北大馬路）與中學部（長壽大馬路）分列兩筆
-  { name: "澳坊中學（小幼部）", search: "澳門坊眾學校 小幼部 東北大馬路109號南澳花園", addr: "澳門東北大馬路109號南澳花園一、二樓", url: "https://www.emm.edu.mo", type: "school", cid: "0x34017b212ec17ee9:0x8d264bc30f7d396a", coord: "22.2063412,113.5545065", zoom: 18 },
-  { name: "澳門浸信中學", search: "澳門浸信中學 黑沙環中街410號", addr: "澳門黑沙環中街410號", url: "http://www.mbc.edu.mo", type: "school", coord: "22.2117920,113.5555251" },
-  { name: "菜農子弟學校（灣景分校）", search: "菜農子弟學校 灣景分校 永寧街151號灣景園", addr: "澳門永寧街151號灣景園第一座地下及一樓B", url: "http://www.choinong.edu.mo", type: "school", cid: "0x34017b59a297b799:0x75f5da9c22478804", coord: "22.2123873,113.5538079", zoom: 18 },
+  { name: "澳坊中學（小幼部）", district: "黑沙環", search: "澳門坊眾學校 小幼部 東北大馬路109號南澳花園", addr: "澳門東北大馬路109號南澳花園一、二樓", url: "https://www.emm.edu.mo", type: "school", cid: "0x34017b212ec17ee9:0x8d264bc30f7d396a", coord: "22.2063412,113.5545065", zoom: 18 },
+  { name: "澳門浸信中學", district: "黑沙環", search: "澳門浸信中學 黑沙環中街410號", addr: "澳門黑沙環中街410號", url: "http://www.mbc.edu.mo", type: "school", coord: "22.2117920,113.5555251" },
+  { name: "菜農子弟學校（灣景分校）", district: "黑沙環", search: "菜農子弟學校 灣景分校 永寧街151號灣景園", addr: "澳門永寧街151號灣景園第一座地下及一樓B", url: "http://www.choinong.edu.mo", type: "school", cid: "0x34017b59a297b799:0x75f5da9c22478804", coord: "22.2123873,113.5538079", zoom: 18 },
   // 衛生局新聞稿作「菜農子弟學校（分校）」，該校部即威龍分校（馬場大馬路威龍花園），此處加註以免與灣景分校混淆
-  { name: "菜農子弟學校（威龍分校）", search: "菜農子弟學校 威龍分校 馬場大馬路威龍花園", addr: "澳門馬場大馬路222-268號威龍花園", url: "http://www.choinong.edu.mo", type: "school", cid: "0x34017ba61c292807:0x87e79825f91b48", coord: "22.2136343,113.5513629", zoom: 18 },
-  { name: "澳坊中學（中學部）", search: "澳坊中學 中學部 長壽大馬路355號", addr: "澳門長壽大馬路355號", url: "https://www.emm.edu.mo", type: "school", cid: "0x34017b00569c9bf9:0x5b0e0a006c2e54b8", coord: "22.2133273,113.5508934", zoom: 18 },
-  { name: "德明學校", search: "德明學校 祐漢市場街樂富新村", addr: "澳門祐漢市場街樂富新村一樓", url: "https://appl.dsej.gov.mo/eduenquiry/edu/eduweb/schinf/schooladdrlist.jsp?lang=c", type: "school", linkType: "info", place: "德明學校", coord: "22.2118205,113.5514827" },
-  { name: "菜農子弟學校", search: "菜農子弟學校 關閘馬路40號", addr: "澳門關閘馬路40號", url: "http://www.choinong.edu.mo", type: "school", cid: "0x34017b189b5aeee7:0xdf02432f30c7ee57", coord: "22.2116749,113.5486261" },
-  { name: "新華學校（中學部）", search: "新華學校 中學部 祐漢新村第八街37A-39號", addr: "澳門祐漢新村第八街37A-39號", url: "https://www.sunwah.edu.mo", type: "school", place: "新華學校（中學部）", coord: "22.2129134,113.5495939" },
-  { name: "中葡職業技術學校", search: "中葡職業技術學校 澳門勞動節街", addr: "澳門勞動節街", url: "http://www.elctp.k12.edu.mo", type: "school", cid: "0x34017b23ebe77323:0xd2549f949ac80e1f", coord: "22.2101123,113.5535717" },
-  { name: "聖保祿學校", search: "聖保祿學校 澳門黑沙環斜路12-14號", addr: "澳門黑沙環斜路12-14號", url: "http://www.esp.edu.mo", type: "school", place: "澳門聖保祿學校", coord: "22.2054638,113.5521177" },
-  { name: "包剪揼托兒所", search: "包剪揼托兒所 倫斯泰特大馬路258號百德大廈", addr: "澳門倫斯泰特大馬路258號百德大廈地下及三樓", url: "https://www.caritas.org.mo/", type: "nursery", place: "包剪揼托兒所", coord: "22.1886038,113.5495662" },
-  { name: "母親會聖約翰托兒所（新口岸）", search: "母親會聖約翰托兒所 新口岸 波爾圖街403號光輝苑", addr: "澳門波爾圖街403號光輝苑地下及二樓（AK）", url: "http://www.odm.org.mo", type: "nursery", cid: "0x34017ac20f60aa45:0x6074884fe68aaa0d", coord: "22.1878046,113.5495436" },
-  { name: "澳門蒙特梭利幼兒中心", search: "澳門蒙特梭利幼兒中心 冼星海大馬路恆基花園", addr: "澳門冼星海大馬路167-273號恆基花園地下", url: "https://www.macaomontessori.com/", type: "nursery", coord: "22.1899021,113.5534382" },
-  { name: "同善堂第三托兒所", search: "同善堂第三托兒所 馬場北路如意廣場寶豐閣", addr: "澳門馬場北路如意廣場寶豐閣68號地下", url: "https://www.tst.org.mo/index.php/our-services/our-services-4", type: "nursery", cid: "0x34017b232cfd1d71:0x696a36401694522c", coord: "22.2142628,113.5528950" },
-  { name: "澳門福建婦誼第一托兒所", search: "澳門福建婦誼第一托兒所 市場街320號民安新邨", addr: "澳門市場街320號民安新邨第一座1樓A1及AC1座", url: "https://www.ias.gov.mo/zh/social-service-facilities/social-service-facilities-under-swb-all?first=B0&isSubsidized=all&second=B1&third=6654d327-211c-1a7c-00f8-8dbc254fe7cd", type: "nursery", linkType: "info", coord: "22.2117865,113.5518594" },
-  { name: "婦聯第一托兒所", search: "婦聯第一托兒所 區神父街273號八達新邨", addr: "澳門區神父街273號八達新邨地下", url: "https://www.womenchildcare.com.mo/", type: "nursery", cid: "0x34017b00438816f5:0xc25896a772945754", coord: "22.2056059,113.5528081", zoom: 18 },
+  { name: "菜農子弟學校（威龍分校）", district: "黑沙環", search: "菜農子弟學校 威龍分校 馬場大馬路威龍花園", addr: "澳門馬場大馬路222-268號威龍花園", url: "http://www.choinong.edu.mo", type: "school", cid: "0x34017ba61c292807:0x87e79825f91b48", coord: "22.2136343,113.5513629", zoom: 18 },
+  { name: "澳坊中學（中學部）", district: "黑沙環", search: "澳坊中學 中學部 長壽大馬路355號", addr: "澳門長壽大馬路355號", url: "https://www.emm.edu.mo", type: "school", cid: "0x34017b00569c9bf9:0x5b0e0a006c2e54b8", coord: "22.2133273,113.5508934", zoom: 18 },
+  { name: "德明學校", district: "黑沙環", search: "德明學校 祐漢市場街樂富新村", addr: "澳門祐漢市場街樂富新村一樓", url: "https://appl.dsej.gov.mo/eduenquiry/edu/eduweb/schinf/schooladdrlist.jsp?lang=c", type: "school", linkType: "info", place: "德明學校", coord: "22.2118205,113.5514827" },
+  { name: "菜農子弟學校", district: "黑沙環", search: "菜農子弟學校 關閘馬路40號", addr: "澳門關閘馬路40號", url: "http://www.choinong.edu.mo", type: "school", cid: "0x34017b189b5aeee7:0xdf02432f30c7ee57", coord: "22.2116749,113.5486261" },
+  { name: "新華學校（中學部）", district: "黑沙環", search: "新華學校 中學部 祐漢新村第八街37A-39號", addr: "澳門祐漢新村第八街37A-39號", url: "https://www.sunwah.edu.mo", type: "school", place: "新華學校（中學部）", coord: "22.2129134,113.5495939" },
+  { name: "中葡職業技術學校", district: "黑沙環", search: "中葡職業技術學校 澳門勞動節街", addr: "澳門勞動節街", url: "http://www.elctp.k12.edu.mo", type: "school", cid: "0x34017b23ebe77323:0xd2549f949ac80e1f", coord: "22.2101123,113.5535717" },
+  { name: "聖保祿學校", district: "黑沙環", search: "聖保祿學校 澳門黑沙環斜路12-14號", addr: "澳門黑沙環斜路12-14號", url: "http://www.esp.edu.mo", type: "school", place: "澳門聖保祿學校", coord: "22.2054638,113.5521177" },
+  { name: "包剪揼托兒所", district: "塔石", search: "包剪揼托兒所 倫斯泰特大馬路258號百德大廈", addr: "澳門倫斯泰特大馬路258號百德大廈地下及三樓", url: "https://www.caritas.org.mo/", type: "nursery", place: "包剪揼托兒所", coord: "22.1886038,113.5495662" },
+  { name: "母親會聖約翰托兒所（新口岸）", district: "塔石", search: "母親會聖約翰托兒所 新口岸 波爾圖街403號光輝苑", addr: "澳門波爾圖街403號光輝苑地下及二樓（AK）", url: "http://www.odm.org.mo", type: "nursery", cid: "0x34017ac20f60aa45:0x6074884fe68aaa0d", coord: "22.1878046,113.5495436" },
+  { name: "澳門蒙特梭利幼兒中心", district: "塔石", search: "澳門蒙特梭利幼兒中心 冼星海大馬路恆基花園", addr: "澳門冼星海大馬路167-273號恆基花園地下", url: "https://www.macaomontessori.com/", type: "nursery", coord: "22.1899021,113.5534382" },
+  { name: "同善堂第三托兒所", district: "黑沙環", search: "同善堂第三托兒所 馬場北路如意廣場寶豐閣", addr: "澳門馬場北路如意廣場寶豐閣68號地下", url: "https://www.tst.org.mo/index.php/our-services/our-services-4", type: "nursery", cid: "0x34017b232cfd1d71:0x696a36401694522c", coord: "22.2142628,113.5528950" },
+  { name: "澳門福建婦誼第一托兒所", district: "黑沙環", search: "澳門福建婦誼第一托兒所 市場街320號民安新邨", addr: "澳門市場街320號民安新邨第一座1樓A1及AC1座", url: "https://www.ias.gov.mo/zh/social-service-facilities/social-service-facilities-under-swb-all?first=B0&isSubsidized=all&second=B1&third=6654d327-211c-1a7c-00f8-8dbc254fe7cd", type: "nursery", linkType: "info", coord: "22.2117865,113.5518594" },
+  { name: "婦聯第一托兒所", district: "黑沙環", search: "婦聯第一托兒所 區神父街273號八達新邨", addr: "澳門區神父街273號八達新邨地下", url: "https://www.womenchildcare.com.mo/", type: "nursery", cid: "0x34017b00438816f5:0xc25896a772945754", coord: "22.2056059,113.5528081", zoom: 18 },
 ];
 
 // Split into phases
@@ -763,9 +830,13 @@ const PHASE_NEWS = {
 
 // 統計數字由資料自動計算（特殊教育學校計入「學校」），避免日後增刪資料時漏改
 // 以 data-filter 對應，而非 DOM 次序——膠囊順序日後再調整也不會把數字寫錯位
-(function () {
-  const schoolCount = allSchools.filter(s => s.type !== 'nursery').length;
-  const nurseryCount = allSchools.filter(s => s.type === 'nursery').length;
+// 選定單一區份時，三個數字改為該區的筆數（全部／學校／托兒所）；選「全部」回復全澳數字
+function refreshStatCounts() {
+  const scope = districtFilter === 'all'
+    ? allSchools
+    : allSchools.filter(s => s.district === districtFilter);
+  const schoolCount = scope.filter(s => s.type !== 'nursery').length;
+  const nurseryCount = scope.filter(s => s.type === 'nursery').length;
   const setCount = (filter, value) => {
     const el = document.querySelector(`#drawer-header .stat-pill[data-filter="${filter}"] strong`);
     if (el) el.textContent = value;
@@ -773,10 +844,13 @@ const PHASE_NEWS = {
   setCount('school', schoolCount);
   setCount('nursery', nurseryCount);
   setCount('all', schoolCount + nurseryCount);
-})();
+}
 
 // Flat list for locateOnMap, keyed by unique id
 const schools = [];
+// 與 schools 同索引的列元素參照：篩選、區份視圖切換時直接取用，
+// 不必再從 DOM 逐層查詢（列會被移出／移回階段容器）
+const schoolRows = [];
 const typeLabel = { school: "學校", nursery: "托兒所", special: "特殊教育" };
 const typeBadge = { school: "badge-school", nursery: "badge-nursery", special: "badge-special" };
 
@@ -805,6 +879,16 @@ let isFiltering = false;  // 是否處於任何篩選狀態（類型或關鍵字
 // 僅切換類型（學校／托兒所）時，階段橫條仍沿用上下分組 + 單一階段展開的規則，
 // 否則四個階段全部展開會使分界落在最舊的階段、橫條全擠到上方。
 let isSearchMode = false;
+
+// ── 區份篩選（全部／黑沙環／筷子基／塔石／風順堂／海傍／氹仔／路環）──
+// 選定單一區份時，清單合併為一條連續列表、不再按階段分組，階段橫條亦隱藏；
+// 選「全部」則完整回復按階段分組的既有版面。
+const districtSelect = document.getElementById('district-select');
+const districtList = document.getElementById('district-list');
+let districtFilter = 'all';
+let isDistrictMode = false;
+// 初始統計（區份＝全部 → 全澳 60 筆）
+refreshStatCounts();
 
 // 類型比對：特殊教育學校歸入「學校」（與統計數字一致）
 function matchType(s, f) {
@@ -887,6 +971,34 @@ function syncPhaseBars() {
   });
 }
 
+// 建立單一機構列（階段視圖與區份視圖共用，確保兩者外觀與行為完全一致）
+function createRowElement(s, globalIdx, displayNo) {
+  const row = document.createElement('div');
+  row.className = 'school-row';
+  row.id = 'row-' + globalIdx;
+  row.innerHTML = `
+    <div class="row-color">${displayNo}</div>
+    <div class="row-body">
+      <div class="row-name${s.closed ? ' name-closed' : ''}">${s.name}</div>
+      <div class="row-meta">
+        <span class="type-badge ${typeBadge[s.type]}">${typeLabel[s.type]}</span>
+        <span class="row-addr">${s.addr}</span>
+      </div>
+    </div>
+    <div class="row-actions">
+      <button class="btn-locate" id="btn-${globalIdx}" onclick="event.stopPropagation(); locateOnMap(${globalIdx})">
+        <i class="ti ti-crosshair"></i> 定位
+      </button>
+      <a class="btn-web" href="${s.url}" target="_blank" onclick="event.stopPropagation()"
+         title="${s.linkType === 'info' ? '未設官方網站，連結為政府部門資料頁' : '開啟機構官方網站'}">
+        <i class="ti ti-${s.linkType === 'info' ? 'info-circle' : 'external-link'}"></i> ${s.linkType === 'info' ? '資料' : '網站'}
+      </a>
+    </div>
+  `;
+  row.addEventListener('click', () => locateOnMap(globalIdx));
+  return row;
+}
+
 function buildPhaseGroup(phaseSchools, phaseLabel, defaultExpanded, phaseId) {
   const group = document.createElement('div');
   group.className = 'phase-group' + (defaultExpanded ? ' expanded' : '');
@@ -933,36 +1045,20 @@ function buildPhaseGroup(phaseSchools, phaseLabel, defaultExpanded, phaseId) {
   const bodyInner = document.createElement('div');
   bodyInner.className = 'phase-body-inner';
 
+  const groupRows = [];
   phaseSchools.forEach((s, localIdx) => {
     const globalIdx = schools.length;
     schools.push(s);
 
-    const row = document.createElement('div');
-    row.className = 'school-row';
-    row.id = 'row-' + globalIdx;
-
-    row.innerHTML = `
-      <div class="row-color">${localIdx + 1}</div>
-      <div class="row-body">
-        <div class="row-name">${s.name}</div>
-        <div class="row-meta">
-          <span class="type-badge ${typeBadge[s.type]}">${typeLabel[s.type]}</span>
-          <span class="row-addr">${s.addr}</span>
-        </div>
-      </div>
-      <div class="row-actions">
-        <button class="btn-locate" id="btn-${globalIdx}" onclick="event.stopPropagation(); locateOnMap(${globalIdx})">
-          <i class="ti ti-crosshair"></i> 定位
-        </button>
-        <a class="btn-web" href="${s.url}" target="_blank" onclick="event.stopPropagation()"
-           title="${s.linkType === 'info' ? '未設官方網站，連結為政府部門資料頁' : '開啟機構官方網站'}">
-          <i class="ti ti-${s.linkType === 'info' ? 'info-circle' : 'external-link'}"></i> ${s.linkType === 'info' ? '資料' : '網站'}
-        </a>
-      </div>
-    `;
-    row.addEventListener('click', () => locateOnMap(globalIdx));
+    const row = createRowElement(s, globalIdx, localIdx + 1);
+    // 記錄「家」：區份視圖把列移出後，選回「全部」時依 _home + _no 還原原位置
+    row._home = bodyInner;
+    row._no = localIdx;
+    schoolRows[globalIdx] = row;
+    groupRows.push(row);
     bodyInner.appendChild(row);
   });
+  group._rows = groupRows;
 
   // 點擊橫條切換（互斥：同時僅一個展開，確保左側列表始終有可視內容）
   barMain.addEventListener('click', () => {
@@ -1019,66 +1115,91 @@ layoutPhaseBars();
 function applyFilters() {
   const q = String(searchInput.value || '').trim();
   isSearching = q.length > 0;
-  isFiltering = isSearching || typeFilter !== 'all';
   isSearchMode = isSearching;
+  isDistrictMode = districtFilter !== 'all';
+  isFiltering = isSearching || typeFilter !== 'all' || isDistrictMode;
   searchWrap.classList.toggle('has-query', isSearching);
 
   // 以空白／逗號分詞，所有詞都須命中（例如「氹仔 托兒所」）
   const terms = q.split(/[\s\u3000、，,]+/).filter(Boolean)
     .map(t => normalizeText(t)).filter(Boolean);
 
-  let total = 0;
-  let seq = 0; // 關鍵字搜尋時跨階段連續編號，避免階段間跳號
-  phaseGroups.forEach(g => {
-    const bar = g._bar;
-    const rows = Array.from(g.querySelectorAll('.school-row'));
-    let hits = 0;
-    let localSeq = 0; // 類型篩選時各階段自 1 起算（同時只展開一個階段）
-    rows.forEach((r, i) => {
-      const idx = Number(r.id.slice(4)); // 'row-'
-      const s = schools[idx];
-      const text = normalizeText([s.name, s.addr, s.search, typeLabel[s.type]].join(' '));
-      const kwHit = terms.every(t => text.includes(t));
-      const hit = kwHit && matchType(s, typeFilter);
-      r.style.display = hit ? '' : 'none';
-      if (hit) hits++;
-      const numEl = r.querySelector('.row-color');
-      if (!isFiltering) {
-        // 無篩選時還原為階段內編號
-        numEl.textContent = i + 1;
-      } else if (hit) {
-        numEl.textContent = isSearchMode ? ++seq : ++localSeq;
-      }
-    });
-    g.style.display = (isFiltering && hits === 0) ? 'none' : '';
-    // 筆數顯示在固定的橫條上（橫條本身不隱藏，四個階段長期可見）
-    bar.querySelector('.phase-count').textContent = (isFiltering ? hits : rows.length) + ' 所';
-    bar.classList.toggle('dim', isFiltering && hits === 0);
-    // 只有關鍵字搜尋才自動展開全部命中階段
-    if (isSearchMode) g.classList.toggle('expanded', hits > 0);
-    total += hits;
-  });
+  // 單筆是否命中：區份 ∩ 類型 ∩ 關鍵字
+  const isHit = (s) => {
+    if (isDistrictMode && s.district !== districtFilter) return false;
+    if (!matchType(s, typeFilter)) return false;
+    if (!terms.length) return true;
+    const text = normalizeText([s.name, s.addr, s.search, typeLabel[s.type]].join(' '));
+    return terms.every(t => text.includes(t));
+  };
+  const hitMap = schools.map(isHit);
+  const total = hitMap.reduce((n, on) => n + (on ? 1 : 0), 0);
 
-  if (!isSearchMode) {
-    if (!isFiltering) {
-      // 全部：套用後回到預設展開（第三階段）
-      phaseGroups.forEach((g, i) => g.classList.toggle('expanded', i === DEFAULT_PHASE_INDEX));
-    } else {
-      // 僅類型篩選：沿用目前展開的階段（保留使用者在「全部」模式下的選擇）；
-      // 若該階段被這類篩選清空，改為展開最新一個仍有結果的階段
-      const expandedNow = phaseGroups.filter(g => g.classList.contains('expanded'));
-      if (expandedNow.length !== 1 || expandedNow[0].classList.contains('dim')) {
-        phaseGroups.forEach(g => g.classList.remove('expanded'));
-        const target = phaseGroups.find(g => !g.classList.contains('dim')) || phaseGroups[DEFAULT_PHASE_INDEX];
-        target.classList.add('expanded');
+  if (isDistrictMode) {
+    // ── 區份視圖：清單合併為一條連續列表，不分階段、不顯示階段橫條 ──
+    barTop.style.display = 'none';
+    barBottom.style.display = 'none';
+    phaseGroups.forEach(g => { g.style.display = 'none'; });
+    districtList.classList.add('active');
+
+    let seq = 0;
+    schoolRows.forEach((r, idx) => {
+      if (!r) return;
+      const on = hitMap[idx];
+      r.style.display = on ? '' : 'none';
+      if (on) r.querySelector('.row-color').textContent = ++seq;
+    });
+  } else {
+    // ── 階段視圖：維持原有分組、橫條與編號規則 ──
+    barTop.style.display = '';
+    barBottom.style.display = '';
+    districtList.classList.remove('active');
+
+    let seq = 0; // 關鍵字搜尋時跨階段連續編號，避免階段間跳號
+    phaseGroups.forEach(g => {
+      const bar = g._bar;
+      let hits = 0;
+      let localSeq = 0; // 類型篩選時各階段自 1 起算（同時只展開一個階段）
+      g._rows.forEach((r, i) => {
+        const idx = Number(r.id.slice(4)); // 'row-'
+        const hit = hitMap[idx];
+        r.style.display = hit ? '' : 'none';
+        if (hit) hits++;
+        const numEl = r.querySelector('.row-color');
+        if (!isFiltering) {
+          numEl.textContent = i + 1;          // 無篩選：還原為階段內編號
+        } else if (hit) {
+          numEl.textContent = isSearchMode ? ++seq : ++localSeq;
+        }
+      });
+      g.style.display = (isFiltering && hits === 0) ? 'none' : '';
+      // 筆數顯示在固定的橫條上（橫條本身不隱藏，四個階段長期可見）
+      bar.querySelector('.phase-count').textContent = (isFiltering ? hits : g._rows.length) + ' 所';
+      bar.classList.toggle('dim', isFiltering && hits === 0);
+      // 只有關鍵字搜尋才自動展開全部命中階段
+      if (isSearchMode) g.classList.toggle('expanded', hits > 0);
+    });
+
+    if (!isSearchMode) {
+      if (!isFiltering) {
+        // 全部：套用後回到預設展開（第三階段）
+        phaseGroups.forEach((g, i) => g.classList.toggle('expanded', i === DEFAULT_PHASE_INDEX));
+      } else {
+        // 僅類型篩選：沿用目前展開的階段；若該階段被篩空，改展開最新一個仍有結果的階段
+        const expandedNow = phaseGroups.filter(g => g.classList.contains('expanded'));
+        if (expandedNow.length !== 1 || expandedNow[0].classList.contains('dim')) {
+          phaseGroups.forEach(g => g.classList.remove('expanded'));
+          const target = phaseGroups.find(g => !g.classList.contains('dim')) || phaseGroups[DEFAULT_PHASE_INDEX];
+          target.classList.add('expanded');
+        }
       }
     }
+    syncPhaseBars();
+    layoutPhaseBars();
   }
-  syncPhaseBars();
-  layoutPhaseBars();
 
   const noResult = isFiltering && total === 0;
-  list.classList.toggle('filtering', isFiltering);
+  list.classList.toggle('filtering', isFiltering && !isDistrictMode);
   list.classList.toggle('no-result', noResult);
   searchStatus.classList.toggle('no-result', noResult);
 
@@ -1086,18 +1207,52 @@ function applyFilters() {
   if (!isFiltering) {
     searchStatus.textContent = '';
   } else if (noResult) {
-    searchStatus.textContent = q
-      ? `查無符合「${q}」的${typeLabelText || '結果'}`
-      : `查無符合的${typeLabelText || '結果'}`;
+    if (isDistrictMode && !q) {
+      searchStatus.textContent = typeLabelText
+        ? `${districtFilter}區查無${typeLabelText}`
+        : `${districtFilter}區暫無納入名單的機構`;
+    } else {
+      searchStatus.textContent = q
+        ? `查無符合「${q}」的${typeLabelText || '結果'}`
+        : `查無符合的${typeLabelText || '結果'}`;
+    }
   } else if (isSearching) {
     searchStatus.textContent = typeLabelText
       ? `在${typeLabelText}中找到 ${total} 間符合「${q}」`
       : `找到 ${total} 間符合「${q}」的結果`;
+  } else if (isDistrictMode) {
+    searchStatus.textContent = `${districtFilter}區：${total} 間`
+      + (typeLabelText ? `（僅${typeLabelText}）` : '')
+      + ' · 選「全部」回復分階段';
   } else {
     searchStatus.textContent = typeFilter === 'school'
       ? `顯示 ${total} 間學校（已排除托兒所）`
       : `顯示 ${total} 間托兒所`;
   }
+}
+
+// 切換區份時調整列的歸屬：
+//   選「全部」→ 依 _home（原階段容器）與 _no（原次序）歸位，回復分階段版面
+//   選單一區份 → 只把該區的列移入 #district-list，維持階段新→舊的原次序
+function rebuildDistrictRoster() {
+  districtList.textContent = '';
+  if (districtFilter === 'all') {
+    const byHome = new Map();
+    schoolRows.forEach(r => {
+      if (!r) return;
+      if (!byHome.has(r._home)) byHome.set(r._home, []);
+      byHome.get(r._home).push(r);
+    });
+    byHome.forEach((rows, home) => {
+      rows.sort((a, b) => a._no - b._no);
+      rows.forEach(r => home.appendChild(r));
+    });
+    return;
+  }
+  schoolRows.forEach((r, idx) => {
+    if (!r) return;
+    if (schools[idx].district === districtFilter) districtList.appendChild(r);
+  });
 }
 
 // 篩選膠囊的視覺狀態與提示文字
@@ -1124,6 +1279,15 @@ statPills.forEach(pill => {
     syncFilterUI();
     applyFilters();
   });
+});
+
+// 區份下拉：先重整列的歸屬（移入／移回階段容器），再套用篩選
+districtSelect.addEventListener('change', () => {
+  districtFilter = districtSelect.value;
+  refreshStatCounts();   // 三個膠囊改為顯示該區的筆數（選「全部」回復全澳數字）
+  rebuildDistrictRoster();
+  applyFilters();
+  list.scrollTop = 0;
 });
 
 searchInput.addEventListener('input', () => applyFilters());
